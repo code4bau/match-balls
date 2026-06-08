@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Match Balls</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <!-- PANTALLA INICIO -->
+    <div id="screen-start" class="screen active">
+        <div class="logo-container">
+            <div class="logo-balls">
+                <div class="logo-ball lb-1"></div>
+                <div class="logo-ball lb-2"></div>
+                <div class="logo-ball lb-3"></div>
+            </div>
+            <h1 class="title">Match<br>Balls</h1>
+        </div>
+        <button class="btn" id="btn-to-levels">JUGAR</button>
+    </div>
+
+    <!-- PANTALLA NIVELES -->
+    <div id="screen-levels" class="screen">
+        <div class="top-bar">
+            <button class="btn btn-secondary btn-icon" id="btn-back-home">← Volver</button>
+        </div>
+        <h1 style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3); font-size: 2.5rem; margin-bottom: 30px;">Niveles</h1>
+        <div class="level-grid" id="level-grid">
+            <!-- Renderizado dinámico -->
+        </div>
+    </div>
+
+    <!-- PANTALLA JUEGO -->
+    <div id="screen-game" class="screen">
+        <div class="top-bar" style="top: 10px; left: 10px;">
+            <button class="btn btn-secondary btn-icon" id="btn-back-levels"
+                style="padding: 5px 15px; font-size: 1rem;">← Salir</button>
+        </div>
+        <div class="game-container">
+            <h2 id="ui-level" style="margin: 0 0 10px 0; text-shadow: 1px 1px 3px rgba(0,0,0,0.5);">Nivel 1</h2>
+            <div class="header">
+                <div class="panel">Puntos<span id="ui-score">0</span></div>
+                <div class="panel" style="background: rgba(255,255,255,0.4);">Meta<span id="ui-target">1500</span></div>
+                <div class="panel">Movs<span id="ui-moves">20</span></div>
+            </div>
+            <div class="board-wrapper">
+                <div class="grid-background" id="grid-bg"></div>
+                <div class="candies-layer" id="candies-layer"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL RESULTADO -->
+    <div id="modal-result" class="modal-overlay">
+        <div class="modal-box">
+            <h2 id="modal-title">¡Excelente!</h2>
+            <p id="modal-desc">Nivel completado.</p>
+            <button class="btn" id="btn-next">Continuar</button>
+        </div>
+    </div>
+    <script src="js/script.js"></script>
+</body>
+
+</html>
