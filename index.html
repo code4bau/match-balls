@@ -42,7 +42,14 @@
                 <div class="panel">Puntos<span id="ui-score">0</span></div>
                 <div class="panel" style="background: rgba(255,255,255,0.4);">Meta<span id="ui-target">1500</span></div>
                 <div class="panel">Movs<span id="ui-moves">20</span></div>
+                <div class="panel" style="background: rgba(255, 100, 100, 0.4);">Tiempo<span id="ui-time">60</span></div>
             </div>
+            
+            <div id="side-ticket-counter" class="side-ticket-counter" style="display: none;">
+                <span style="font-size: 3rem; text-shadow: 2px 2px 10px rgba(0,0,0,0.5);">🎟️</span>
+                <span id="ui-tickets-side">0/0</span>
+            </div>
+
             <div class="board-wrapper">
                 <div class="grid-background" id="grid-bg"></div>
                 <div class="candies-layer" id="candies-layer"></div>
@@ -58,6 +65,17 @@
             <button class="btn" id="btn-next">Continuar</button>
         </div>
     </div>
+
+    <!-- MODAL TUTORIAL -->
+    <div id="modal-tutorial" class="modal-overlay">
+        <div class="modal-box">
+            <h2 style="color: #ff9800;">¡Nuevos Tickets!</h2>
+            <p>A partir de este nivel, encontrarás <strong style="color: #ff9800;">Tickets Dorados</strong> escondidos en el tablero.</p>
+            <p>¡Haz coincidencias sobre ellos para recolectarlos! El nivel quedará incompleto si no los encuentras todos.</p>
+            <button class="btn" id="btn-close-tutorial">¡Entendido!</button>
+        </div>
+    </div>
+
     <script src="js/script.js"></script>
 </body>
 

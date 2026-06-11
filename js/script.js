@@ -1,11 +1,11 @@
 // Configuración determinista de dificultad
 const LEVELS = [
-    { id: 1, targetScore: 1000, moves: 15, types: 5, size: 5, bg: "linear-gradient(135deg, #1f0545, #4a158c, #3a1078, #2b0e5e)" },
-    { id: 2, targetScore: 2500, moves: 18, types: 5, size: 5, bg: "linear-gradient(135deg, #2a0845, #6441A5)" },
-    { id: 3, targetScore: 3500, moves: 20, types: 6, size: 6, bg: "linear-gradient(135deg, #0f2027, #203a43, #2c5364)" },
-    { id: 4, targetScore: 5000, moves: 22, types: 6, size: 7, bg: "linear-gradient(135deg, #301847, #C06C84, #6C5B7B)" },
-    { id: 5, targetScore: 7000, moves: 25, types: 7, size: 8, bg: "linear-gradient(135deg, #141E30, #243B55)" },
-    { id: 6, targetScore: 10000, moves: 28, types: 7, size: 10, bg: "linear-gradient(135deg, #360033, #0b8793)" }
+    { id: 1, targetScore: 1000, moves: 15, types: 5, size: 5, tickets: 0, time: 25, bg: "linear-gradient(135deg, #1f0545, #4a158c, #3a1078, #2b0e5e)" },
+    { id: 2, targetScore: 2500, moves: 18, types: 5, size: 5, tickets: 3, time: 40, bg: "linear-gradient(135deg, #2a0845, #6441A5)" },
+    { id: 3, targetScore: 3500, moves: 20, types: 6, size: 6, tickets: 6, time: 60, bg: "linear-gradient(135deg, #0f2027, #203a43, #2c5364)" },
+    { id: 4, targetScore: 5000, moves: 22, types: 6, size: 7, tickets: 10, time: 70, bg: "linear-gradient(135deg, #301847, #C06C84, #6C5B7B)" },
+    { id: 5, targetScore: 7000, moves: 25, types: 7, size: 8, tickets: 15, time: 70, bg: "linear-gradient(135deg, #141E30, #243B55)" },
+    { id: 6, targetScore: 10000, moves: 28, types: 7, size: 10, tickets: 25, time: 90, bg: "linear-gradient(135deg, #360033, #0b8793)" }
 ];
 
 class BoardState {
@@ -205,6 +205,60 @@ class BoardState {
             }
         }
     }
+
+    hasPossibleMoves() {
+        for (let y = 0; y < this.size; y++) {
+            for (let x = 0; x < this.size; x++) {
+                if (x < this.size - 1) {
+                    this.swap(y, x, y, x + 1);
+                    let result = this.evaluateMatches();
+                    this.swap(y, x, y, x + 1);
+                    if (result.destroySet.size > 0 || result.discos.size > 0) return true;
+                }
+                if (y < this.size - 1) {
+                    this.swap(y, x, y + 1, x);
+                    let result = this.evaluateMatches();
+                    this.swap(y, x, y + 1, x);
+                    if (result.destroySet.size > 0 || result.discos.size > 0) return true;
+                }
+                
+                let c1 = this.grid[y][x];
+                let c2 = x < this.size - 1 ? this.grid[y][x + 1] : null;
+                let c3 = y < this.size - 1 ? this.grid[y + 1][x] : null;
+                if (c1 && c1.type === 'disco' && (c2 || c3)) return true;
+                if (c2 && c2.type === 'disco' && c1) return true;
+                if (c3 && c3.type === 'disco' && c1) return true;
+            }
+        }
+        return false;
+    }
+
+    shuffle() {
+        let maxAttempts = 50;
+        let candies = [];
+        for (let y = 0; y < this.size; y++) {
+            for (let x = 0; x < this.size; x++) {
+                if (this.grid[y][x]) candies.push(this.grid[y][x]);
+            }
+        }
+        
+        while (maxAttempts-- > 0) {
+            for (let i = candies.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [candies[i], candies[j]] = [candies[j], candies[i]];
+            }
+            
+            let idx = 0;
+            for (let y = 0; y < this.size; y++) {
+                for (let x = 0; x < this.size; x++) {
+                    if (this.grid[y][x]) this.grid[y][x] = candies[idx++];
+                }
+            }
+            if (this.hasPossibleMoves() && this.evaluateMatches().destroySet.size === 0) {
+                break;
+            }
+        }
+    }
 }
 
 class GameController {
@@ -216,15 +270,33 @@ class GameController {
         this.candiesLayer = document.getElementById('candies-layer');
         this.uiScore = document.getElementById('ui-score');
         this.uiMoves = document.getElementById('ui-moves');
+        this.uiTime = document.getElementById('ui-time');
+        this.uiTicketsPanel = document.getElementById('side-ticket-counter');
+        this.uiTickets = document.getElementById('ui-tickets-side');
 
         this.score = 0;
         this.moves = this.config.moves;
+        this.time = this.config.time || 60;
         this.selectedCoords = null;
         this.isLock = false;
         this.domMap = new Map();
+        
+        this.ticketsMap = new Set();
+        this.collectedTickets = 0;
+        
+        this.timerInterval = setInterval(() => this.tickTime(), 1000);
 
         this.initUI();
         this.syncDOM();
+    }
+
+    tickTime() {
+        if (this.isLock || this.time <= 0) return;
+        this.time--;
+        this.uiTime.textContent = this.time;
+        if (this.time <= 0) {
+            this.checkWinCondition();
+        }
     }
 
     initUI() {
@@ -232,18 +304,42 @@ class GameController {
         document.getElementById('ui-target').textContent = this.config.targetScore;
         this.uiScore.textContent = this.score;
         this.uiMoves.textContent = this.moves;
+        this.uiTime.textContent = this.time;
         document.body.style.background = this.config.bg;
         document.body.style.backgroundSize = "400% 400%";
 
         let gridSize = this.config.size || 10;
         document.documentElement.style.setProperty('--grid-size', gridSize);
+
+        // Generar posiciones aleatorias para los tickets
+        if (this.config.tickets > 0) {
+            this.uiTicketsPanel.style.display = 'flex';
+            this.uiTickets.textContent = `0/${this.config.tickets}`;
+            while (this.ticketsMap.size < this.config.tickets) {
+                let y = Math.floor(Math.random() * gridSize);
+                let x = Math.floor(Math.random() * gridSize);
+                this.ticketsMap.add(`${y},${x}`);
+            }
+        } else {
+            this.uiTicketsPanel.style.display = 'none';
+        }
         
         const bgElement = document.getElementById('grid-bg');
         bgElement.innerHTML = '';
-        for (let i = 0; i < gridSize * gridSize; i++) {
-            let cell = document.createElement('div');
-            cell.className = 'cell-bg';
-            bgElement.appendChild(cell);
+        for (let y = 0; y < gridSize; y++) {
+            for (let x = 0; x < gridSize; x++) {
+                let cell = document.createElement('div');
+                cell.className = 'cell-bg';
+                
+                if (this.ticketsMap.has(`${y},${x}`)) {
+                    let ticket = document.createElement('div');
+                    ticket.className = 'ticket';
+                    ticket.id = `ticket-${y}-${x}`;
+                    cell.appendChild(ticket);
+                }
+                
+                bgElement.appendChild(cell);
+            }
         }
     }
 
@@ -308,7 +404,43 @@ class GameController {
 
                         // Injection inicial desde el tope (Y negativo) usando calc para responsiveness
                         el.style.transform = `translate(calc(var(--step) * ${x}), -100%)`;
-                        el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.handleInteraction(candyData.id); });
+                        
+                        let startX, startY;
+                        el.addEventListener('pointerdown', (e) => {
+                            e.preventDefault();
+                            startX = e.clientX;
+                            startY = e.clientY;
+                            this.handleInteraction(candyData.id);
+                            el.setPointerCapture(e.pointerId);
+                        });
+
+                        el.addEventListener('pointerup', (e) => {
+                            e.preventDefault();
+                            el.releasePointerCapture(e.pointerId);
+                            if (!this.selectedCoords || this.selectedCoords.el !== el) return;
+                            
+                            let diffX = e.clientX - startX;
+                            let diffY = e.clientY - startY;
+                            
+                            if (Math.abs(diffX) > 30 || Math.abs(diffY) > 30) {
+                                let currY = parseInt(el.dataset.y);
+                                let currX = parseInt(el.dataset.x);
+                                let targetY = currY, targetX = currX;
+                                
+                                if (Math.abs(diffX) > Math.abs(diffY)) {
+                                    targetX += diffX > 0 ? 1 : -1;
+                                } else {
+                                    targetY += diffY > 0 ? 1 : -1;
+                                }
+                                
+                                if (targetX >= 0 && targetX < this.state.size && targetY >= 0 && targetY < this.state.size) {
+                                    let targetCandy = this.state.grid[targetY][targetX];
+                                    if (targetCandy) {
+                                        this.handleInteraction(targetCandy.id);
+                                    }
+                                }
+                            }
+                        });
 
                         this.candiesLayer.appendChild(el);
                         this.domMap.set(candyData.id, el);
@@ -436,6 +568,30 @@ class GameController {
             let baseScore = (result.destroySet.size * 10) + (match4Count * 25) + (discoCount * 500);
             this.score += baseScore * comboMultiplier;
 
+            // Procesar recolección de tickets
+            let allClearedCoords = new Set([...result.destroySet]);
+            if (result.splashes) {
+                for (let c of result.splashes) allClearedCoords.add(c);
+            }
+
+            for (let coord of allClearedCoords) {
+                if (this.ticketsMap.has(coord)) {
+                    this.ticketsMap.delete(coord);
+                    this.collectedTickets++;
+                    this.score += 200; // Bonus por ticket
+                    let [ty, tx] = coord.split('-');
+                    // Format in DOM is ticket-y-x but we stored y,x
+                    let [y, x] = coord.split(',');
+                    let ticketEl = document.getElementById(`ticket-${y}-${x}`);
+                    if (ticketEl) {
+                        ticketEl.classList.add('collected');
+                    }
+                }
+            }
+            if (this.config.tickets > 0) {
+                this.uiTickets.textContent = `${this.collectedTickets}/${this.config.tickets}`;
+            }
+
             // Cambiar tipos a disco
             if (result.discos) {
                 for (let coord of result.discos) {
@@ -463,20 +619,44 @@ class GameController {
             comboMultiplier++;
         }
 
+        if (!this.state.hasPossibleMoves()) {
+            this.isLock = true;
+            let msg = document.createElement('div');
+            msg.className = 'shuffle-msg show';
+            msg.textContent = '¡Sin movimientos! Mezclando...';
+            document.body.appendChild(msg);
+            
+            await this.delay(1500);
+            this.state.shuffle();
+            this.syncDOM();
+            await this.delay(500);
+            
+            msg.classList.remove('show');
+            setTimeout(() => msg.remove(), 300);
+        }
+
         this.checkWinCondition();
     }
 
     checkWinCondition() {
-        if (this.score >= this.config.targetScore) {
-            this.onLevelEnd(true);
-        } else if (this.moves <= 0) {
-            this.onLevelEnd(false);
+        let scoreMet = this.score >= this.config.targetScore;
+        let ticketsMet = this.config.tickets ? this.collectedTickets >= this.config.tickets : true;
+
+        if (scoreMet && ticketsMet) {
+            this.onLevelEnd(true, true); // Perfección
+        } else if (this.moves <= 0 || this.time <= 0) {
+            if (scoreMet) {
+                this.onLevelEnd(true, false); // Puntaje sí, tickets no (Incompleto)
+            } else {
+                this.onLevelEnd(false, false); // Perdió
+            }
         } else {
             this.isLock = false;
         }
     }
 
     destroy() {
+        clearInterval(this.timerInterval);
         this.candiesLayer.innerHTML = '';
         this.domMap.clear();
     }
@@ -490,6 +670,10 @@ class AppManager {
     constructor() {
         // Persistencia del estado
         this.unlockedLevel = parseInt(localStorage.getItem('matchBalls_unlocked')) || 1;
+        
+        let storedStatus = localStorage.getItem('matchBalls_status');
+        this.levelsStatus = storedStatus ? JSON.parse(storedStatus) : {}; // { 1: 'perfect', 2: 'completed' }
+
         this.currentLevelIndex = 0;
         this.activeGame = null;
 
@@ -500,6 +684,7 @@ class AppManager {
         };
 
         this.modalResult = document.getElementById('modal-result');
+        this.modalTutorial = document.getElementById('modal-tutorial');
 
         this.bindEvents();
     }
@@ -538,6 +723,11 @@ class AppManager {
             }
             this.startLevel();
         });
+
+        document.getElementById('btn-close-tutorial').addEventListener('click', () => {
+            this.modalTutorial.classList.remove('active');
+            localStorage.setItem('hasSeenTicketTutorial', 'true');
+        });
     }
 
     renderLevelMenu() {
@@ -550,6 +740,12 @@ class AppManager {
             node.textContent = level.id;
 
             if (level.id <= this.unlockedLevel) {
+                if (this.levelsStatus[level.id] === 'perfect') {
+                    node.classList.add('perfect');
+                } else if (this.levelsStatus[level.id] === 'completed') {
+                    node.classList.add('completed');
+                }
+                
                 node.addEventListener('click', () => {
                     this.currentLevelIndex = index;
                     this.showScreen('game');
@@ -570,21 +766,39 @@ class AppManager {
     startLevel() {
         if (this.activeGame) this.activeGame.destroy();
         const config = LEVELS[this.currentLevelIndex];
-        this.activeGame = new GameController(config, (isWin) => this.handleLevelEnd(isWin));
+        
+        if (config.tickets > 0 && !localStorage.getItem('hasSeenTicketTutorial')) {
+            this.modalTutorial.classList.add('active');
+        }
+
+        this.activeGame = new GameController(config, (isWin, perfect) => this.handleLevelEnd(isWin, perfect));
     }
 
-    handleLevelEnd(isWin) {
+    handleLevelEnd(isWin, perfect) {
         const title = document.getElementById('modal-title');
         const desc = document.getElementById('modal-desc');
         const btn = document.getElementById('btn-next');
+        const configId = LEVELS[this.currentLevelIndex].id;
 
         if (isWin) {
-            title.textContent = "¡Nivel Superado!";
-            title.style.color = "#4caf50";
-            desc.textContent = `Puntaje final: ${this.activeGame.score}`;
+            if (perfect) {
+                title.textContent = "¡Nivel Perfecto!";
+                title.style.color = "#ffd700";
+                desc.textContent = `Puntaje final: ${this.activeGame.score}\n¡Conseguiste todos los tickets!`;
+                this.levelsStatus[configId] = 'perfect';
+            } else {
+                title.textContent = "Nivel Incompleto";
+                title.style.color = "#a9a9a9"; // Plata
+                desc.textContent = `Puntos: ${this.activeGame.score}\nTe faltaron tickets por encontrar.`;
+                if (this.levelsStatus[configId] !== 'perfect') {
+                    this.levelsStatus[configId] = 'completed';
+                }
+            }
 
             // Lógica de progresión y persistencia
-            let nextLevelId = LEVELS[this.currentLevelIndex].id + 1;
+            localStorage.setItem('matchBalls_status', JSON.stringify(this.levelsStatus));
+
+            let nextLevelId = configId + 1;
             if (nextLevelId > this.unlockedLevel && nextLevelId <= LEVELS.length) {
                 this.unlockedLevel = nextLevelId;
                 localStorage.setItem('matchBalls_unlocked', this.unlockedLevel);
