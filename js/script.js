@@ -1,11 +1,11 @@
 // Configuración determinista de dificultad
 const LEVELS = [
-    { id: 1, targetScore: 1000, moves: 15, types: 5, bg: "linear-gradient(-45deg, #ff9a9e, #fecfef, #a1c4fd, #c2e9fb)" },
-    { id: 2, targetScore: 2500, moves: 18, types: 5, bg: "linear-gradient(-45deg, #a18cd1, #fbc2eb, #fad0c4, #ffd1ff)" },
-    { id: 3, targetScore: 3500, moves: 20, types: 6, bg: "linear-gradient(-45deg, #84fab0, #8fd3f4, #a1c4fd, #c2e9fb)" },
-    { id: 4, targetScore: 5000, moves: 22, types: 6, bg: "linear-gradient(-45deg, #fccb90, #d57eeb)" },
-    { id: 5, targetScore: 7000, moves: 25, types: 7, bg: "linear-gradient(-45deg, #ff0844, #ffb199)" },
-    { id: 6, targetScore: 10000, moves: 28, types: 7, bg: "linear-gradient(-45deg, #4facfe, #00f2fe)" }
+    { id: 1, targetScore: 1000, moves: 15, types: 5, size: 5, bg: "linear-gradient(135deg, #1f0545, #4a158c, #3a1078, #2b0e5e)" },
+    { id: 2, targetScore: 2500, moves: 18, types: 5, size: 5, bg: "linear-gradient(135deg, #2a0845, #6441A5)" },
+    { id: 3, targetScore: 3500, moves: 20, types: 6, size: 6, bg: "linear-gradient(135deg, #0f2027, #203a43, #2c5364)" },
+    { id: 4, targetScore: 5000, moves: 22, types: 6, size: 7, bg: "linear-gradient(135deg, #301847, #C06C84, #6C5B7B)" },
+    { id: 5, targetScore: 7000, moves: 25, types: 7, size: 8, bg: "linear-gradient(135deg, #141E30, #243B55)" },
+    { id: 6, targetScore: 10000, moves: 28, types: 7, size: 10, bg: "linear-gradient(135deg, #360033, #0b8793)" }
 ];
 
 class BoardState {
@@ -41,9 +41,12 @@ class BoardState {
     }
 
     // Devuelve un objeto evaluado para detectar O(N) la magnitud del match
-    evaluateMatches() {
+    evaluateMatches(swapCoords = null) {
         let matches = new Set();
-        let match4PlusCoords = new Set(); // Coordenadas que formaron cadenas >= 4
+        let match4PlusCoords = new Set();
+        let discoSpawns = new Set();
+        let rowBlasts = new Set();
+        let colBlasts = new Set();
 
         // Evaluar vectores horizontales
         for (let y = 0; y < this.size; y++) {
@@ -52,24 +55,38 @@ class BoardState {
                 let curr = this.grid[y][x];
                 let prev = this.grid[y][x - 1];
 
-                if (curr && prev && curr.type === prev.type) {
+                if (curr && prev && curr.type === prev.type && curr.type !== 'disco') {
                     matchLength++;
                 } else {
                     if (matchLength >= 3) {
+                        if (matchLength === 4) {
+                            rowBlasts.add(y);
+                        } else if (matchLength >= 5) {
+                            let spawnX = x - Math.floor(matchLength / 2) - 1;
+                            if (swapCoords && swapCoords.y === y && swapCoords.x >= x - matchLength && swapCoords.x < x) {
+                                spawnX = swapCoords.x;
+                            }
+                            discoSpawns.add(`${y},${spawnX}`);
+                        }
                         for (let i = 1; i <= matchLength; i++) {
-                            let coord = `${y},${x - i}`;
-                            matches.add(coord);
-                            if (matchLength >= 4) match4PlusCoords.add(coord);
+                            matches.add(`${y},${x - i}`);
                         }
                     }
                     matchLength = 1;
                 }
             }
             if (matchLength >= 3) {
+                if (matchLength === 4) {
+                    rowBlasts.add(y);
+                } else if (matchLength >= 5) {
+                    let spawnX = this.size - Math.floor(matchLength / 2) - 1;
+                    if (swapCoords && swapCoords.y === y && swapCoords.x >= this.size - matchLength && swapCoords.x < this.size) {
+                        spawnX = swapCoords.x;
+                    }
+                    discoSpawns.add(`${y},${spawnX}`);
+                }
                 for (let i = 1; i <= matchLength; i++) {
-                    let coord = `${y},${this.size - i}`;
-                    matches.add(coord);
-                    if (matchLength >= 4) match4PlusCoords.add(coord);
+                    matches.add(`${y},${this.size - i}`);
                 }
             }
         }
@@ -81,31 +98,86 @@ class BoardState {
                 let curr = this.grid[y][x];
                 let prev = this.grid[y - 1][x];
 
-                if (curr && prev && curr.type === prev.type) {
+                if (curr && prev && curr.type === prev.type && curr.type !== 'disco') {
                     matchLength++;
                 } else {
                     if (matchLength >= 3) {
+                        if (matchLength === 4) {
+                            colBlasts.add(x);
+                        } else if (matchLength >= 5) {
+                            let spawnY = y - Math.floor(matchLength / 2) - 1;
+                            if (swapCoords && swapCoords.x === x && swapCoords.y >= y - matchLength && swapCoords.y < y) {
+                                spawnY = swapCoords.y;
+                            }
+                            discoSpawns.add(`${spawnY},${x}`);
+                        }
                         for (let i = 1; i <= matchLength; i++) {
-                            let coord = `${y - i},${x}`;
-                            matches.add(coord);
-                            if (matchLength >= 4) match4PlusCoords.add(coord);
+                            matches.add(`${y - i},${x}`);
                         }
                     }
                     matchLength = 1;
                 }
             }
             if (matchLength >= 3) {
+                if (matchLength === 4) {
+                    colBlasts.add(x);
+                } else if (matchLength >= 5) {
+                    let spawnY = this.size - Math.floor(matchLength / 2) - 1;
+                    if (swapCoords && swapCoords.x === x && swapCoords.y >= this.size - matchLength && swapCoords.y < this.size) {
+                        spawnY = swapCoords.y;
+                    }
+                    discoSpawns.add(`${spawnY},${x}`);
+                }
                 for (let i = 1; i <= matchLength; i++) {
-                    let coord = `${this.size - i},${x}`;
-                    matches.add(coord);
-                    if (matchLength >= 4) match4PlusCoords.add(coord);
+                    matches.add(`${this.size - i},${x}`);
                 }
             }
         }
 
+        let splashes = new Set();
+        // Aplicar explosions para match-4
+        for (let r of rowBlasts) {
+            for (let yr = r - 1; yr <= r + 1; yr++) {
+                if (yr >= 0 && yr < this.size) {
+                    for (let x = 0; x < this.size; x++) {
+                        if (this.grid[yr][x]) {
+                            let coord = `${yr},${x}`;
+                            if (!discoSpawns.has(coord)) {
+                                matches.add(coord);
+                                splashes.add(coord);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        for (let c of colBlasts) {
+            for (let xc = c - 1; xc <= c + 1; xc++) {
+                if (xc >= 0 && xc < this.size) {
+                    for (let y = 0; y < this.size; y++) {
+                        if (this.grid[y][xc]) {
+                            let coord = `${y},${xc}`;
+                            if (!discoSpawns.has(coord)) {
+                                matches.add(coord);
+                                splashes.add(coord);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Remover discoSpawns de matches para que no se destruyan
+        for (let coord of discoSpawns) {
+            matches.delete(coord);
+        }
+
         return {
             destroySet: matches,
-            specials: match4PlusCoords
+            specials: match4PlusCoords,
+            splashes: splashes,
+            discos: discoSpawns
         };
     }
 
@@ -140,7 +212,7 @@ class GameController {
         this.config = levelConfig;
         this.onLevelEnd = onLevelEnd;
 
-        this.state = new BoardState(10, this.config.types);
+        this.state = new BoardState(this.config.size || 10, this.config.types);
         this.candiesLayer = document.getElementById('candies-layer');
         this.uiScore = document.getElementById('ui-score');
         this.uiMoves = document.getElementById('ui-moves');
@@ -162,6 +234,17 @@ class GameController {
         this.uiMoves.textContent = this.moves;
         document.body.style.background = this.config.bg;
         document.body.style.backgroundSize = "400% 400%";
+
+        let gridSize = this.config.size || 10;
+        document.documentElement.style.setProperty('--grid-size', gridSize);
+        
+        const bgElement = document.getElementById('grid-bg');
+        bgElement.innerHTML = '';
+        for (let i = 0; i < gridSize * gridSize; i++) {
+            let cell = document.createElement('div');
+            cell.className = 'cell-bg';
+            bgElement.appendChild(cell);
+        }
     }
 
     syncDOM(destructionData = null) {
@@ -188,14 +271,21 @@ class GameController {
                     if (destructionData.specials.has(`${y},${x}`)) isSpecial = true;
                 }
 
+                let isSplash = false;
+                if (destructionData && destructionData.splashes) {
+                    let y = el.dataset.y, x = el.dataset.x;
+                    if (destructionData.splashes.has(`${y},${x}`)) isSplash = true;
+                }
+
                 if (innerCandy) {
-                    if (isSpecial) innerCandy.classList.add('candy-match4');
+                    if (isSplash) innerCandy.classList.add('candy-splash');
+                    else if (isSpecial) innerCandy.classList.add('candy-match4');
                     else innerCandy.classList.add('candy-pop');
                 }
 
                 setTimeout(() => {
                     if (el.parentNode) el.parentNode.removeChild(el);
-                }, isSpecial ? 400 : 200); // Dar más tiempo a la animación special
+                }, isSplash ? 500 : (isSpecial ? 400 : 200));
 
                 this.domMap.delete(id);
             }
@@ -225,10 +315,14 @@ class GameController {
                         el.offsetHeight;
                     }
 
-                    // Asignación fluida al Grid. CSS calc resuelve la matemática de la resolución.
                     el.style.transform = `translate(calc(var(--step) * ${x}), calc(var(--step) * ${y}))`;
                     el.dataset.y = y;
                     el.dataset.x = x;
+                    
+                    let visual = el.querySelector('.candy');
+                    if (visual && !visual.className.includes(`candy-${candyData.type}`)) {
+                        visual.className = `candy candy-${candyData.type}`;
+                    }
                 }
             }
         }
@@ -264,13 +358,63 @@ class GameController {
     async executeSwap(y1, x1, y2, x2) {
         this.isLock = true;
 
+        let c1 = this.state.grid[y1][x1];
+        let c2 = this.state.grid[y2][x2];
+
+        // Manejar interacción con Disco Ball
+        if (c1 && c2 && (c1.type === 'disco' || c2.type === 'disco')) {
+            this.state.swap(y1, x1, y2, x2);
+            this.syncDOM();
+            await this.delay(300);
+
+            let matches = new Set();
+            if (c1.type === 'disco' && c2.type === 'disco') {
+                // Doble Disco -> Destruye todo el tablero
+                for (let y = 0; y < this.state.size; y++) {
+                    for (let x = 0; x < this.state.size; x++) {
+                        if (this.state.grid[y][x]) matches.add(`${y},${x}`);
+                    }
+                }
+            } else {
+                // Disco + Color -> Destruye todo de ese color
+                let targetColor = c1.type === 'disco' ? c2.type : c1.type;
+                for (let y = 0; y < this.state.size; y++) {
+                    for (let x = 0; x < this.state.size; x++) {
+                        let c = this.state.grid[y][x];
+                        if (c && (c.type === targetColor || c.type === 'disco')) {
+                            matches.add(`${y},${x}`);
+                        }
+                    }
+                }
+            }
+
+            this.moves--;
+            this.uiMoves.textContent = this.moves;
+            this.score += matches.size * 50 + 1500; // Bonus por disco
+
+            for (let coord of matches) {
+                let [y, x] = coord.split(',').map(Number);
+                this.state.grid[y][x] = null;
+            }
+
+            this.syncDOM({ splashes: matches });
+            await this.delay(500);
+
+            this.state.applyGravity();
+            this.syncDOM();
+            await this.delay(350);
+
+            await this.resolveCascades();
+            return;
+        }
+
         this.state.swap(y1, x1, y2, x2);
         this.syncDOM();
         await this.delay(300);
 
-        let result = this.state.evaluateMatches();
+        let result = this.state.evaluateMatches({ y1, x1, y2, x2 });
 
-        if (result.destroySet.size === 0) {
+        if (result.destroySet.size === 0 && result.discos.size === 0) {
             this.state.swap(y1, x1, y2, x2);
             this.syncDOM();
             await this.delay(300);
@@ -278,30 +422,38 @@ class GameController {
         } else {
             this.moves--;
             this.uiMoves.textContent = this.moves;
-            await this.resolveCascades();
+            await this.resolveCascades(result);
         }
     }
 
-    async resolveCascades() {
-        let result = this.state.evaluateMatches();
+    async resolveCascades(initialResult = null) {
+        let result = initialResult || this.state.evaluateMatches();
         let comboMultiplier = 1;
 
-        while (result.destroySet.size > 0) {
-            // Bonificación algorítmica: Match-4 otorga más base, Combos multiplican.
-            let match4Count = result.specials.size;
-            let baseScore = (result.destroySet.size * 10) + (match4Count * 25);
+        while (result.destroySet.size > 0 || result.discos.size > 0) {
+            let match4Count = result.splashes ? result.splashes.size : 0;
+            let discoCount = result.discos ? result.discos.size : 0;
+            let baseScore = (result.destroySet.size * 10) + (match4Count * 25) + (discoCount * 500);
             this.score += baseScore * comboMultiplier;
+
+            // Cambiar tipos a disco
+            if (result.discos) {
+                for (let coord of result.discos) {
+                    let [y, x] = coord.split(',').map(Number);
+                    if (this.state.grid[y][x]) {
+                        this.state.grid[y][x].type = 'disco';
+                    }
+                }
+            }
 
             for (let coord of result.destroySet) {
                 let [y, x] = coord.split(',').map(Number);
                 this.state.grid[y][x] = null;
             }
 
-            // Pasar data para activar animaciones condicionales (ej. Shockwave)
-            this.syncDOM({ specials: result.specials });
+            this.syncDOM({ specials: result.specials, splashes: result.splashes });
 
-            // Si hay especiales, esperamos más a que termine su animación CSS
-            await this.delay(result.specials.size > 0 ? 400 : 250);
+            await this.delay(result.splashes && result.splashes.size > 0 ? 500 : 250);
 
             this.state.applyGravity();
             this.syncDOM();
@@ -349,17 +501,7 @@ class AppManager {
 
         this.modalResult = document.getElementById('modal-result');
 
-        this.initGridBackground();
         this.bindEvents();
-    }
-
-    initGridBackground() {
-        const bgElement = document.getElementById('grid-bg');
-        for (let i = 0; i < 100; i++) {
-            let cell = document.createElement('div');
-            cell.className = 'cell-bg';
-            bgElement.appendChild(cell);
-        }
     }
 
     bindEvents() {
